@@ -1,0 +1,137 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Your Cart</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #f5f5f5; }
+    header {
+      background: #222; color: white; padding: 16px 30px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    header a { color: white; text-decoration: none; }
+    h1 { margin: 0; }
+    .cart {
+      max-width: 700px;
+      margin: 30px auto;
+      background: white;
+      padding: 20px 30px;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+    }
+    .item {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      padding: 12px 0;
+      border-bottom: 1px solid #eee;
+    }
+    .item .icon { font-size: 40px; }
+    .item .info { flex: 1; }
+    .price { color: #0a7d2c; font-weight: bold; }
+    .qty button { padding: 4px 10px; }
+    button {
+      background: #222;
+      color: white;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .remove { background: #b00020; }
+    .total { text-align: right; font-size: 22px; margin: 20px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1><a href="/">My Store</a></h1>
+    <a href="/cart.html">🛒 Cart (<span id="cart-count">0</span>)</a>
+  </header>
+
+  <div class="cart" id="cart"></div>
+
+  <script src="/cart.js"></script>
+  <script>
+    function changeQty(id, change) {
+      const cart = getCart();
+      const item = cart.find(i => i.id === id);
+      item.qty += change;
+      const newCart = cart.filter(i => i.qty > 0);
+      saveCart(newCart);
+      showCart();
+    }
+
+    function removeItem(id) {
+      saveCart(getCart().filter(i => i.id !== id));
+      showCart();
+    }
+
+    async function checkout() {
+      const token = localStorage.getItem('token');
+
+      if (!token) {
+        alert('Please login to place your order.');
+        window.location.href = '/login.html';
+        return;
+      }
+
+      const items = getCart().map(i => ({ id: i.id, qty: i.qty }));
+
+      const response = await fetch('/api/orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + token
+        },
+        body: JSON.stringify({ items })
+      });
+      const data = await response.json();
+
+      if (response.ok) {
+        saveCart([]);
+        alert('Order placed! Your order number is #' + data.orderId);
+        window.location.href = '/orders.html';
+      } else if (response.status === 401) {
+        alert('Your login has expired. Please login again.');
+        logout();
+      } else {
+        alert(data.message);
+      }
+    }
+
+    function showCart() {
+      const cart = getCart();
+      const box = document.getElementById('cart');
+
+      if (cart.length === 0) {
+        box.innerHTML = '<h2>Your cart is empty</h2><a href="/">← Continue shopping</a>';
+        return;
+      }
+
+      const total = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+
+      box.innerHTML = '<h2>Your Cart</h2>' + cart.map(i => `
+        <div class="item">
+          <div class="icon">${i.image}</div>
+          <div class="info">
+            <strong>${i.name}</strong><br>
+            <span class="price">₹${i.price}</span>
+          </div>
+          <div class="qty">
+            <button onclick="changeQty(${i.id}, -1)">-</button>
+            ${i.qty}
+            <button onclick="changeQty(${i.id}, 1)">+</button>
+          </div>
+          <button class="remove" onclick="removeItem(${i.id})">Remove</button>
+        </div>
+      `).join('') + `
+        <div class="total">Total: <span class="price">₹${total}</span></div>
+        <a href="/">← Continue shopping</a>
+        <button style="float:right" onclick="checkout()">Checkout</button>
+      `;
+    }
+
+    showCart();
+  </script>
+</body>
+</html>
